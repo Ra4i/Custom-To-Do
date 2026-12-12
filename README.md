@@ -1,131 +1,165 @@
-# Моите задачи
+# Tasks
 
-A website (interface in Bulgarian) for tracking competition deadlines between a teacher and students.
-Flask, SQLite, Flask-Login, CSRF protection. Works on phones and computers.
+A web app for teachers and students to track competition projects, tasks, deadlines, and progress. The interface is in Bulgarian and works on phones and computers.
 
-## Roles
+## Features
 
-| Role | Can |
-|---|---|
-| Admin | Create registration codes for teachers and students. Cannot see student work. |
-| Teacher | Create codes for their own students; add projects, tasks, deadlines and comments; see progress. |
-| Student | Add own projects and tasks, mark them done, upload documentation, comment. |
+- **Admin:** create one-time registration codes for teachers and students. Admins cannot see student work.
+- **Teacher:** create registration codes for their own students, add projects and tasks, set deadlines, leave comments, and follow progress.
+- **Student:** add projects and tasks, mark tasks complete, upload documentation, and comment.
+- Students cannot edit teacher-set deadlines or delete content added by a teacher.
+- Users sign in with access codes; only a hash of each access code is stored.
+- Files are displayed page by page in the app. DOCX and PPTX files are converted to PDF when LibreOffice is installed; otherwise, their text is displayed.
 
-There are no usernames or passwords, only two kinds of code:
+There are no usernames or passwords:
 
-- **Registration code** `XXXX-XXXX`: made by the admin or teacher for a named person, works once.
-  A student code ties the student to one teacher.
-- **Access code** `XXXX-XXXX-XXXX`: generated at registration, shown once to its owner and used to log in.
-  Only its hash is stored.
-A student cannot edit a teacher's deadline or delete anything the teacher added to.
+- A **registration code** (`XXXX-XXXX`) is created for a named person and can be used once. A student registration code connects the student to a teacher.
+- An **access code** (`XXXX-XXXX-XXXX`) is generated during registration, shown once, and used for future sign-ins.
 
-## Reading files online
+## Run locally
 
-Files are shown page by page inside the site. DOCX and PPTX are first converted to PDF if
-[LibreOffice](https://www.libreoffice.org/) is installed on the machine running the app;
-otherwise only their text is shown.
+Requires Python 3.10 or newer.
 
-## Run on your computer (Windows)
+### Windows
 
-Needs Python 3.10 or newer.
-
-```
+```powershell
 py -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python run.py
 ```
 
-On Linux/macOS use `python3 -m venv .venv` and `source .venv/bin/activate`.
+### Linux or macOS
 
-1. The console prints the **admin code**. Open http://localhost:5000 and register with it.
-2. As admin, create a teacher code and send it to your teacher.
-3. The teacher creates a student code for each student.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python run.py
+```
 
-**From a phone on the same Wi-Fi:** open `http://<computer IP>:5000` (find the IP with `ipconfig`).
-This is plain HTTP, so use it only on your home network.
+The console prints the admin registration code. Open <http://localhost:5000> and register as the admin. Then create a teacher code, and have the teacher create codes for their students.
 
-## Put it online (PythonAnywhere)
+To use the app from a phone on the same Wi-Fi, open `http://<computer IP>:5000` (find the IP with `ipconfig` on Windows). This connection uses plain HTTP; use it only on a trusted home network.
 
-These steps have not been tried on a real account.
-The free plan gives 512 MB of disk, and the web app expires after 1 month unless you renew it.
+## Deploying online
 
-1. Create an account, upload the zip in **Files**, then in a Bash console: `unzip zadachi.zip`
-2. `mkvirtualenv zadachi --python=python3.13` then `pip install -r zadachi/requirements.txt`
-3. **Web** tab: add a new app, choose **Manual configuration** with the same Python version,
-   and set **Virtualenv** to `zadachi`. Turn on **Force HTTPS**.
-4. Replace the contents of the WSGI file with (change `USERNAME`):
+### Render + Neon (recommended)
+
+Render runs the app in Docker with LibreOffice. Neon stores the database and uploaded files.
+
+1. Create a Neon project (Frankfurt) and copy its connection string.
+2. From your computer, set `DATABASE_URL` and run the data migration:
+
+   ```powershell
+   $env:DATABASE_URL = "your Neon connection string"
+   python move_to_postgres.py
+   ```
+
+3. Create a **public GitHub repository named `Tasks`** and push the project code. The local `instance/` folder is git-ignored; it contains the SQLite database and uploaded files.
+4. On Render, choose **New > Blueprint** and select the repository. Set `DATABASE_URL` in the Render environment.
+5. After deployment, create new access codes for users as needed:
+
+   ```text
+   flask --app app reset-access "Full Name"
+   ```
+
+The free Render service sleeps after 15 minutes of inactivity. The free Neon plan has storage limits; check the providers' current plans before deploying.
+
+### Vercel + Neon
+
+Vercel has no permanent disk, so the database and uploaded files must live in Neon Postgres. Uploads are limited to 4 MB, and Word/PowerPoint files are displayed as text instead of being converted to PDF.
+
+1. Create a Neon project in Frankfurt and copy its connection string.
+2. To copy existing data, run these commands from the project folder:
+
+   ```powershell
+   pip install -r requirements.txt
+   $env:DATABASE_URL = "your Neon connection string"
+   python move_to_postgres.py
+   ```
+
+3. Create new access codes for users who already had one:
+
+   ```text
+   flask --app app reset-access "Full Name"
+   ```
+
+4. Deploy with the Vercel CLI (requires Node.js):
+
+   ```text
+   npx vercel login
+   npx vercel link
+   npx vercel env add DATABASE_URL production
+   npx vercel env add SECRET_KEY production
+   npx vercel --prod
+   ```
+
+   Set `SECRET_KEY` to a securely generated random value, for example from `python -c "import secrets; print(secrets.token_hex(32))"`.
+
+To deploy updates, run `npx vercel --prod` again. While `DATABASE_URL` is set in PowerShell, the app and Flask commands use the online database. Close that PowerShell window or run `Remove-Item Env:DATABASE_URL` to return to the local database.
+
+For a new, empty database instead of a migration, create the initial admin code with:
+
+```text
+flask --app app admin-code
+```
+
+For Postgres tests, set `TEST_DATABASE_URL` to an **empty test database**. The test suite clears it.
+
+### PythonAnywhere
+
+These steps have not been tested on a real PythonAnywhere account. Its free plan has limited disk space, and the web app expires after one month unless renewed.
+
+1. Upload the project zip in **Files**, then extract it in a Bash console:
+
+   ```bash
+   unzip Tasks.zip
+   ```
+
+2. Create a virtual environment and install dependencies:
+
+   ```bash
+   mkvirtualenv tasks --python=python3.13
+   pip install -r Tasks/requirements.txt
+   ```
+
+3. In the **Web** tab, add a manual-configuration app with the same Python version, set its virtualenv to `tasks`, and enable **Force HTTPS**.
+4. Replace the WSGI file contents with the following, changing `USERNAME` to your PythonAnywhere username:
 
    ```python
    import os, sys
-   sys.path.insert(0, "/home/USERNAME/zadachi")
+   sys.path.insert(0, "/home/USERNAME/Tasks")
    os.environ["HTTPS"] = "1"
    os.environ["BEHIND_PROXY"] = "1"
    from app import create_app
    application = create_app()
    ```
-5. Press **Reload**. Get the admin code: `cd ~/zadachi && flask --app app admin-code`
 
-Register the admin right away.
+5. Press **Reload**, then create the admin registration code:
 
-## Everyday maintenance
+   ```bash
+   cd ~/Tasks && flask --app app admin-code
+   ```
 
-- **Lost access code:** the admin opens **Кодове → Потребители → Нов код за достъп**.
-  If the admin loses their own and is logged out: `flask --app app reset-access "Администратор"`
-- **Backup:** copy the `instance/` folder (database, uploaded files and secret key).
-- **Changed the models?** There are no migrations yet. `create_all()` only creates missing tables.
+Register the admin right away. Back up the `instance/` folder regularly; it contains the local database, uploaded files, and secret key.
+
+## Keep public code separate from private data
+
+This repository is public. Do not commit real user data, uploaded documents, database files, credentials, or deployment secrets. Keep `instance/` and `.env` out of Git, and configure production secrets through your hosting provider's environment settings. Check the files selected for each commit before pushing.
 
 ## Tests
 
-```
+Install the development dependencies and run the test suite:
+
+```text
 pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-## Not included yet
+## Current limitations
 
-Email or push reminders, assigning one competition to several students at once,
-moving a student to another teacher, database migrations.
-
-## Render + Neon (recommended: 20 MB uploads, Word/PowerPoint like the original)
-
-Render runs the `Dockerfile` (with LibreOffice); the database and files live in Neon.
-
-1. Create a free Neon project (Frankfurt) and copy the connection string.
-2. Once, from your computer: set `$env:DATABASE_URL`, run `python move_to_postgres.py`,
-   then `flask --app app reset-access "Full Name"` for each user.
-3. Push the project to a **private** GitHub repository (`instance/` is git-ignored).
-4. On render.com: New > Blueprint, pick the repository, paste `DATABASE_URL`.
-
-Every `git push` deploys the new version. The free service sleeps after 15 idle minutes.
-
-## Vercel + Neon
-
-Vercel has no permanent disk, so the database and uploaded files live in Neon Postgres.
-There, uploads are limited to 4 MB and Word/PowerPoint files show as text only.
-
-One-time setup (PowerShell, in the project folder; needs Node.js):
-
-1. Create a free project at neon.com, region **Frankfurt**, and copy its connection string.
-2. Copy your data:
-
-       pip install -r requirements.txt
-       $env:DATABASE_URL = "postgresql://..."
-       python move_to_postgres.py
-
-3. Create new access codes for everyone who had one: `flask --app app reset-access "Full Name"`
-4. Deploy:
-
-       npx vercel login
-       npx vercel link
-       npx vercel env add DATABASE_URL production
-       npx vercel env add SECRET_KEY production    # python -c "import secrets; print(secrets.token_hex(32))"
-       npx vercel --prod
-
-To update the site later, run `npx vercel --prod` again.
-
-While `DATABASE_URL` is set, `run.py` and the `flask` commands use the **online** data.
-Close the PowerShell window (or `Remove-Item Env:DATABASE_URL`) to go back to local.
-Starting with no data instead of copying: `flask --app app admin-code`.
-
-Run the tests on Postgres: set `TEST_DATABASE_URL` to an **empty test database** (it gets wiped).
+- No email or push notifications.
+- No way to assign one competition to multiple students at once.
+- Students cannot be moved to another teacher.
+- Database migrations are not automatic; `create_all()` only creates missing tables.
