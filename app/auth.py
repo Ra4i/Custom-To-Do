@@ -3,7 +3,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import select, update
 
 from .models import RegistrationCode, User, db, hash_code, normalize_code, utcnow
-from .security import rate_limit
+from .security import failed_attempt, rate_limit
 
 bp = Blueprint("auth", __name__)
 
@@ -15,7 +15,7 @@ def _sign_in(user):
 
 
 @bp.route("/register", methods=["GET", "POST"])
-@rate_limit()
+@rate_limit
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("views.home"))
@@ -39,12 +39,13 @@ def register():
                 response.headers["Cache-Control"] = "no-store"
                 return response
             db.session.rollback()
+        failed_attempt()
         flash("Невалиден или вече използван код.", "error")
     return render_template("register.html")
 
 
 @bp.route("/login", methods=["GET", "POST"])
-@rate_limit()
+@rate_limit
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("views.home"))
@@ -54,6 +55,7 @@ def login():
         if user:
             _sign_in(user)
             return redirect(url_for("views.home"))
+        failed_attempt()
         flash("Грешен код за достъп.", "error")
     return render_template("login.html")
 

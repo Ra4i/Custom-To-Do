@@ -3,6 +3,7 @@ import os
 import re
 import zipfile
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -186,8 +187,40 @@ def test_csrf_and_rate_limit(tmp_path):
     assert app.test_client().post("/login", data={}).status_code == 400
     app.config["WTF_CSRF_ENABLED"] = False
     client = app.test_client()
-    statuses = [client.post("/login", data={"code": "a"}).status_code for _ in range(12)]
-    assert statuses[-1] == 429
+    statuses = [client.post("/login", data={"code": "a"}).status_code for _ in range(11)]
+    assert statuses == [200] * 10 + [429]
+
+
+def test_rate_limit_counts_only_failures(tmp_path):
+    app = make_app(tmp_path, WTF_CSRF_ENABLED=False)
+    with app.app_context():
+        admin_code = ensure_admin_code()
+    admin, response = register(app, admin_code)
+    access_code = access_code_from(response)
+    for _ in range(12):
+        _, response = register(app, make_code(app, admin, role="teacher"))
+        assert 'id="access-code"' in response.get_data(as_text=True)
+
+    client = app.test_client()
+    assert [client.post("/login", data={"code": "a"}).status_code for _ in range(9)] == [200] * 9
+    logins = [app.test_client().post("/login", data={"code": access_code}).status_code for _ in range(25)]
+    assert logins == [302] * 25
+
+
+def test_rate_limit_forgets_old_failures(tmp_path, monkeypatch):
+    app = make_app(tmp_path, WTF_CSRF_ENABLED=False)
+    clock = [1000.0]
+    monkeypatch.setattr("app.security.time", SimpleNamespace(monotonic=lambda: clock[0]))
+    client = app.test_client()
+    client.post("/register", data={"code": "a"})
+    for _ in range(10):
+        client.post("/login", data={"code": "a"})
+    assert client.post("/login", data={"code": "a"}).status_code == 429
+
+    clock[0] += 301
+    assert client.post("/login", data={"code": "a"}).status_code == 200
+    # Старите опити и празният ключ на регистрацията са изчистени.
+    assert app.extensions["rate_limit"].counts == {"auth.login:127.0.0.1": 1}
 
 
 def test_teacher_adds_task_from_home_page(app, people):
@@ -370,5 +403,6 @@ def test_render_uses_visitor_address(tmp_path, monkeypatch):
         return app.test_client().post("/login", data={"code": "AAAA-AAAA-AAAA"},
                                       headers={"CF-Connecting-IP": address}).status_code
 
-    assert [wrong_login("203.0.113.1") for _ in range(11)][-1] == 429
+    assert [wrong_login("203.0.113.1") for _ in range(11)] == [200] * 10 + [429]
     assert wrong_login("203.0.113.2") == 200
+    assert wrong_login("203.0.113.1") == 429

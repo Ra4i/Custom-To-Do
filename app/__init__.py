@@ -12,6 +12,7 @@ from sqlalchemy import event, select
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .models import Role, RegistrationCode, User, db, new_code
+from .security import init_rate_limit
 
 csrf = CSRFProtect()
 login_manager = LoginManager()
@@ -67,6 +68,7 @@ def create_app(config=None):
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message = "Първо влезте в профила си."
+    init_rate_limit(app)
 
     with app.app_context():
         if db.engine.dialect.name == "sqlite":

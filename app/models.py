@@ -177,10 +177,3 @@ class FileBlob(db.Model):
     """Съдържанието на файл, когато сървърът няма постоянен диск (Vercel)."""
     name = db.Column(db.String(40), primary_key=True)
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
-
-
-class RateHit(db.Model):
-    """Опит за вход или регистрация. В базата, за да важи за всички процеси."""
-    id = db.Column(db.Integer, primary_key=True)
-    key = db.Column(db.String(120), nullable=False, index=True)
-    at = db.Column(db.Float, nullable=False)

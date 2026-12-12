@@ -1,31 +1,86 @@
+import threading
 import time
+from collections import deque
 from functools import wraps
 
 from flask import abort, current_app, request
 from flask_login import current_user, login_required
-from sqlalchemy import delete, func, select
 
-from .models import RateHit, Role, db
+from .models import Role
+
+# Налучкване на кодове: след LIMIT грешни опита от един адрес за WINDOW секунди - 429.
+LIMIT = 10
+WINDOW = 300
 
 
-def rate_limit(limit=10, window=300):
-    """Ограничава POST заявките от един адрес (налучкване на кодове)."""
-    def decorator(view):
-        @wraps(view)
-        def wrapper(*args, **kwargs):
-            if request.method == "POST" and current_app.config.get("RATE_LIMIT", True):
-                key = f"{view.__name__}:{request.remote_addr}"[:120]
-                now = time.time()
-                db.session.execute(delete(RateHit).where(RateHit.at < now - window))
-                hits = db.session.scalar(select(func.count()).select_from(RateHit).where(RateHit.key == key))
-                if hits < limit:
-                    db.session.add(RateHit(key=key, at=now))
-                db.session.commit()
-                if hits >= limit:
-                    abort(429)
-            return view(*args, **kwargs)
-        return wrapper
-    return decorator
+class _Failures:
+    """Грешните опити по ключ (форма + адрес) в последните WINDOW секунди.
+
+    Пазят се в паметта: на Render сайтът е един процес (waitress с нишки).
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.queue = deque()  # (време, ключ) по реда на опитите
+        self.counts = {}  # ключ -> брой опити в опашката
+
+    def count(self, key):
+        with self.lock:
+            self._expire()
+            return self.counts.get(key, 0)
+
+    def add(self, key):
+        with self.lock:
+            self._expire()
+            self.queue.append((time.monotonic(), key))
+            self.counts[key] = self.counts.get(key, 0) + 1
+
+    def _expire(self):
+        """Маха изтеклите опити и ключовете без опити. Вика се под ключалката."""
+        cutoff = time.monotonic() - WINDOW
+        while self.queue and self.queue[0][0] <= cutoff:
+            _, key = self.queue.popleft()
+            self.counts[key] -= 1
+            if not self.counts[key]:
+                del self.counts[key]
+
+
+def init_rate_limit(app):
+    # Към приложението, а не към модула - така тестовете не си пречат.
+    app.extensions["rate_limit"] = _Failures()
+
+
+def rate_limit(view):
+    """POST към формата връща 429 след LIMIT грешни опита от адреса.
+
+    Броят се само опитите, отбелязани с failed_attempt(); успешните не се броят.
+    Проверката и записът са отделни стъпки, така че едновременни заявки
+    могат да минат границата с най-много броя нишки на сървъра.
+    """
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if request.method == "POST" and _enabled() and _failures().count(_key()) >= LIMIT:
+            abort(429)
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def failed_attempt():
+    """Грешен или вече използван код."""
+    if _enabled():
+        _failures().add(_key())
+
+
+def _enabled():
+    return current_app.config.get("RATE_LIMIT", True)
+
+
+def _failures():
+    return current_app.extensions["rate_limit"]
+
+
+def _key():
+    return f"{request.endpoint}:{request.remote_addr}"
 
 
 def roles_required(*roles):
