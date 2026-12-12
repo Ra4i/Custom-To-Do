@@ -1,0 +1,160 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro badge(deadline, done=false) %}
+  {% if deadline %}
+    {% set style, text = deadline_info(deadline, done) %}
+    <span class="badge {{ style }}">{{ deadline|bgdate }} · {{ text }}</span>
+  {% elif done %}
+    <span class="badge done">готово</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro deadline_list(items, show_student=false) %}
+  <section class="card">
+    <h2>Предстоящи срокове</h2>
+    <ul class="list">
+      {% for deadline, title, project, url in items %}
+        <li>
+          <div>
+            <a href="{{ url }}">{{ title }}</a>
+            <small>{% if show_student %}{{ project.student_names }} · {% endif %}{{ project.name }}</small>
+          </div>
+          {{ badge(deadline) }}
+        </li>
+      {% else %}
+        <li class="empty">Няма предстоящи срокове.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endmacro %}
+
+{% macro item_form(action, title_field, button, item=none) %}
+  <form method="post" action="{{ action }}" class="stack">
+    {{ csrf() }}
+    <label>Заглавие
+      <input name="{{ title_field }}" maxlength="120" required value="{{ item[title_field] if item else '' }}">
+    </label>
+    <label>Описание
+      <textarea name="description" maxlength="5000" rows="3">{{ item.description if item else '' }}</textarea>
+    </label>
+    <label>Краен срок
+      <input type="date" name="deadline" value="{{ item.deadline.isoformat() if item and item.deadline else '' }}">
+    </label>
+    <button>{{ button }}</button>
+  </form>
+{% endmacro %}
+
+{% macro files_and_comments(files, comments, field, value) %}
+  <section class="card">
+    <h2>Файлове</h2>
+    <ul class="list">
+      {% for f in files %}
+        <li>
+          <div>
+            📄 <a href="{{ url_for('views.view_file', file_id=f.id) }}">{{ f.original_name }}</a>
+            <small>{{ f.uploader.full_name }} · {{ (f.size / 1024)|round(0, 'ceil')|int }} KB · <a href="{{ url_for('views.view_file', file_id=f.id) }}">Прочети</a> · <a href="{{ url_for('views.download', file_id=f.id) }}">Свали</a></small>
+          </div>
+          {% if f.uploader_id == current_user.id %}
+            <form method="post" action="{{ url_for('views.delete_file', file_id=f.id) }}" data-confirm="Да изтрия ли файла?">
+              {{ csrf() }}<button class="link danger">Изтрий</button>
+            </form>
+          {% endif %}
+        </li>
+      {% else %}
+        <li class="empty">Няма качени файлове.</li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{{ url_for('views.upload') }}" enctype="multipart/form-data" class="stack">
+      {{ csrf() }}<input type="hidden" name="{{ field }}" value="{{ value }}">
+      <label>PDF, DOCX или PPTX, до {{ config.MAX_UPLOAD_MB }} MB
+        <input type="file" name="file" accept=".pdf,.docx,.pptx" data-max-mb="{{ config.MAX_UPLOAD_MB }}" required>
+      </label>
+      <button>Качи файл</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Коментари</h2>
+    {% for c in comments %}
+      <div class="comment {{ 'teacher' if c.author.role == 'teacher' }}">
+        <small>{{ c.author.full_name }} · {{ c.author.role_name }} · {{ c.created_at|bgdate }}</small>
+        <p>{{ c.text }}</p>
+      </div>
+    {% else %}
+      <p class="empty">Още няма коментари.</p>
+    {% endfor %}
+    <form method="post" action="{{ url_for('views.new_comment') }}" class="stack">
+      {{ csrf() }}<input type="hidden" name="{{ field }}" value="{{ value }}">
+      <label>Нов коментар<textarea name="text" maxlength="2000" rows="3" required></textarea></label>
+      <button>Изпрати</button>
+    </form>
+  </section>
+{% endmacro %}
+
+{% macro stat_cards(stats) %}
+  <div class="stats">
+    <div class="stat red"><span>⏰</span><strong>{{ stats.late }}</strong>просрочени</div>
+    <div class="stat amber"><span>📅</span><strong>{{ stats.week }}</strong>до 7 дни</div>
+    <div class="stat green"><span>✅</span><strong>{{ stats.done }}</strong>готови задачи</div>
+  </div>
+{% endmacro %}
+
+{% macro task_list(project, back) %}
+  <ul class="list">
+    {% for t in sorted_tasks(project.tasks) %}
+      <li>
+        <form method="post" action="{{ url_for('views.toggle_task', task_id=t.id) }}">
+          {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+          <button class="check {{ 'on' if t.done }}" aria-label="{{ 'Отбележи като неготова' if t.done else 'Отбележи като готова' }}">{{ '✓' if t.done else '' }}</button>
+        </form>
+        <div class="grow {{ 'struck' if t.done }}"><a href="{{ url_for('views.task', task_id=t.id) }}">{{ t.title }}</a>
+          {% if t.attachments %}<small>📎 {{ t.attachments|length }}</small>{% endif %}
+        </div>
+        {{ badge(t.deadline, t.done) }}
+      </li>
+    {% else %}
+      <li class="empty">Още няма задачи.</li>
+    {% endfor %}
+  </ul>
+  <details><summary>+ Нова задача</summary>
+    <form method="post" action="{{ url_for('views.new_task', project_id=project.id) }}" class="stack">
+      {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+      <label>Заглавие<input name="title" maxlength="120" required></label>
+      <label>Описание<textarea name="description" maxlength="5000" rows="3"></textarea></label>
+      <label>Краен срок<input type="date" name="deadline"></label>
+      <button>Добави задача</button>
+    </form>
+  </details>
+{% endmacro %}
+
+{% macro project_card(p, back) %}
+  {% set done, total = progress([p]) %}
+  <section class="card project" id="project-{{ p.id }}">
+    <div class="head">
+      <h2>📁 <a href="{{ url_for('views.project', project_id=p.id) }}">{{ p.name }}</a></h2>
+      {{ badge(p.deadline, p.done) }}
+    </div>
+    <progress max="{{ total or 1 }}" value="{{ done }}">{{ done }}/{{ total }}</progress>
+    <small>{{ done }} от {{ total }} задачи са готови{% if p.attachments %} · 📎 {{ p.attachments|length }} файла{% endif %}</small>
+    {% if p.teammates %}<small>👥 {{ p.student_names }}</small>{% endif %}
+    {{ task_list(p, back) }}
+  </section>
+{% endmacro %}
+
+{% macro crumbs(current, student=none, project=none, task=none) %}
+  <nav class="crumbs" aria-label="Пътечка">
+    <a href="{{ url_for('views.home') }}">← Начало</a>
+    {% if student and current_user.role == 'teacher' %}› <a href="{{ url_for('views.student', student_id=student.id) }}">{{ student.full_name }}</a>{% endif %}
+    {% if project %}› <a href="{{ url_for('views.project', project_id=project.id) }}">{{ project.name }}</a>{% endif %}
+    {% if task %}› <a href="{{ url_for('views.task', task_id=task.id) }}">{{ task.title }}</a>{% endif %}
+    › <span>{{ current }}</span>
+  </nav>
+{% endmacro %}
+
+{% macro student_picker(students, chosen=[]) %}
+  <fieldset>
+    <legend>Ученици в проекта</legend>
+    {% for s in students|sort(attribute='full_name') %}
+      <label class="pick"><input type="checkbox" name="student_ids" value="{{ s.id }}" {{ 'checked' if s in chosen }}> {{ s.full_name }}</label>
+    {% endfor %}
+  </fieldset>
+{% endmacro %}

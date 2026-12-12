@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+<p><a href="{{ url_for('views.project', project_id=task.project_id) }}">← {{ task.project.name }}</a></p>
+<h1>{{ task.title }}</h1>
+<p>{{ m.badge(task.deadline, task.done) }} <small>Добавена от {{ task.created_by.full_name }}</small></p>
+{% if task.description %}<p class="text">{{ task.description }}</p>{% endif %}
+<div class="actions">
+  <form method="post" action="{{ url_for('views.toggle_task', task_id=task.id) }}">
+    {{ m.csrf() }}<button>{{ 'Отбележи като неготова' if task.done else 'Отбележи като готова' }}</button>
+  </form>
+  {% if can_manage(task) %}
+    <form method="post" action="{{ url_for('views.delete_task', task_id=task.id) }}" data-confirm="Да изтрия ли задачата?">
+      {{ m.csrf() }}<button class="danger">Изтрий</button>
+    </form>
+  {% endif %}
+</div>
+{% if can_manage(task) %}
+  <details><summary>Редактирай задачата</summary>
+    {{ m.item_form(url_for('views.edit_task', task_id=task.id), 'title', 'Запази', task) }}
+  </details>
+{% endif %}
+{{ m.files_and_comments(task.attachments, task.comments, 'task_id', task.id) }}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+{% set own = student.id == current_user.id %}
+{% if not own %}{{ m.crumbs(student.full_name) }}{% endif %}
+<h1 class="hero">{{ 'Здравей, ' ~ student.full_name ~ ' 👋' if own else student.full_name }}</h1>
+{{ m.stat_cards(stats) }}
+{{ m.deadline_list(deadlines) }}
+{% for p in projects %}
+  {{ m.project_card(p, 'home' if own else 'student:%d' % student.id) }}
+{% else %}
+  <section class="card"><p class="empty">Още няма проекти.</p></section>
+{% endfor %}
+<section class="card">
+  <details>
+    <summary>+ Нов проект</summary>
+    {{ m.item_form(url_for('views.new_project', student_id=student.id), 'name', 'Създай проект') }}
+  </details>
+</section>
+{% endblock %}

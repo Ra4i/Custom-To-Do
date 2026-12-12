@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block content %}
+<section class="card narrow">
+  <h1>Регистрация</h1>
+  <form method="post" class="stack">
+    {{ m.csrf() }}
+    <label>Код за регистрация
+      <input name="code" placeholder="XXXX-XXXX" maxlength="9" autocapitalize="characters" required value="{{ request.form.get('code', '') }}">
+    </label>
+    <label>Име и фамилия<input name="full_name" maxlength="80" required value="{{ request.form.get('full_name', '') }}"></label>
+    <label>Потребителско име (на латиница)
+      <input name="username" maxlength="30" autocomplete="username" autocapitalize="none" required value="{{ request.form.get('username', '') }}">
+    </label>
+    <label>Парола (поне 8 знака)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <label>Повторете паролата<input type="password" name="password2" minlength="8" autocomplete="new-password" required></label>
+    <button>Регистрирай ме</button>
+  </form>
+  <p>Вече имате профил? <a href="{{ url_for('auth.login') }}">Вход</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+<h1>Моите ученици</h1>
+<section class="card">
+  <ul class="list">
+    {% for s in students %}
+      {% set done, total = progress(s.projects) %}
+      <li>
+        <div>
+          <a href="{{ url_for('views.student', student_id=s.id) }}">{{ s.full_name }}</a>
+          <small>{{ done }} от {{ total }} задачи са готови</small>
+        </div>
+        <progress max="{{ total or 1 }}" value="{{ done }}">{{ done }}/{{ total }}</progress>
+      </li>
+    {% else %}
+      <li class="empty">Още няма ученици. Създайте код от менюто „Кодове“.</li>
+    {% endfor %}
+  </ul>
+</section>
+{{ m.deadline_list(deadlines, show_student=true) }}
+{% endblock %}

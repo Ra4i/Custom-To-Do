@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Моите задачи{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('views.home') }}">Моите задачи</a>
+  {% if current_user.is_authenticated %}
+    <nav>
+      {% if current_user.role != 'admin' %}<a href="{{ url_for('views.home') }}" {% if request.endpoint == 'views.home' %}aria-current="page"{% endif %}>Начало</a>{% endif %}
+      {% if current_user.role in ('admin', 'teacher') %}<a href="{{ url_for('codes.index') }}" {% if request.endpoint == 'codes.index' %}aria-current="page"{% endif %}>Кодове</a>{% endif %}
+      <span class="who">{{ current_user.full_name }} · {{ current_user.role_name }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="link">Изход</button>
+      </form>
+    </nav>
+  {% endif %}
+</header>
+<main>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="flash {{ category }}">{{ message }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

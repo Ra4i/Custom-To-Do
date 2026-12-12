@@ -1,0 +1,7 @@
+instance/
+.venv/
+tests/
+*.zip
+__pycache__/
+.pytest_cache/
+.env

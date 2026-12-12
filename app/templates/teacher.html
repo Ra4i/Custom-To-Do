@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+<h1 class="hero">Моите ученици 🎓</h1>
+{{ m.stat_cards(stats) }}
+<section class="card">
+  <ul class="list">
+    {% for s in students %}
+      {% set done, total = progress(s.all_projects) %}
+      <li>
+        <div><a href="{{ url_for('views.student', student_id=s.id) }}">{{ s.full_name }}</a>
+          <small>{{ done }} от {{ total }} задачи са готови</small></div>
+      </li>
+    {% else %}
+      <li class="empty">Още няма ученици. Създайте код от менюто „Кодове“.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% if students %}
+<section class="card">
+  <details>
+    <summary>+ Нов проект за един или повече ученици</summary>
+    <form method="post" action="{{ url_for('views.new_team_project') }}" class="stack">
+      {{ m.csrf() }}
+      <label>Име на проекта<input name="name" maxlength="120" required></label>
+      {{ m.student_picker(students) }}
+      <label>Описание<textarea name="description" maxlength="5000" rows="3"></textarea></label>
+      <label>Краен срок<input type="date" name="deadline"></label>
+      <button>Създай проект</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% for p in projects %}
+  {{ m.project_card(p, 'home') }}
+{% endfor %}
+{% if students %}
+<section class="card">
+  <details>
+  <summary>+ Задача в нов или друг проект</summary>
+  <form method="post" action="{{ url_for('views.quick_task') }}" class="stack">
+    {{ m.csrf() }}
+    <label>Ученик и проект
+      <select name="target" required>
+        <option value="">Изберете…</option>
+        {% for s in students %}
+          <optgroup label="{{ s.full_name }}">
+            {% for p in active[s.id] %}
+              <option value="project:{{ p.id }}">{{ s.full_name }} · {{ p.name }}</option>
+            {% endfor %}
+            <option value="student:{{ s.id }}">{{ s.full_name }} · нов проект</option>
+          </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Име на новия проект (само ако сте избрали „нов проект“)
+      <input name="project_name" maxlength="120">
+    </label>
+    <label>Задача<input name="title" maxlength="120" required></label>
+    <label>Описание<textarea name="description" maxlength="5000" rows="3"></textarea></label>
+    <label>Краен срок<input type="date" name="deadline"></label>
+    <button>Добави задача</button>
+  </form>
+  </details>
+</section>
+{% endif %}
+{{ m.deadline_list(deadlines, show_student=true) }}
+{% endblock %}

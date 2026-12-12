@@ -1,0 +1,10 @@
+Flask==3.1.3
+Flask-Login==0.6.3
+Flask-SQLAlchemy==3.1.1
+Flask-WTF==1.3.0
+SQLAlchemy==2.1.10
+waitress==3.0.2
+tzdata
+pillow==13.0.0
+pypdfium2==5.15.2
+psycopg[binary]==3.3.10

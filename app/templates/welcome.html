@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block content %}
+<section class="card narrow">
+  <small class="eyebrow">ГОТОВО</small>
+  <h1>{{ current_user.full_name }}</h1>
+  <p>Това е вашият <strong>код за достъп</strong>. С него ще влизате.</p>
+  <p class="center"><code id="access-code">{{ access_code }}</code></p>
+  <p class="flash error">Запишете го сега. Няма да бъде показан отново.</p>
+  <div class="stack">
+    <button type="button" data-copy="access-code" hidden>Копирай кода</button>
+    <a class="center" href="{{ url_for('views.home') }}">Записах го, продължи →</a>
+  </div>
+</section>
+{% endblock %}

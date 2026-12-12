@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <small class="eyebrow">НОВ КОД ЗА ДОСТЪП</small>
+  <h1>{{ user.full_name }}</h1>
+  <p class="center"><code id="access-code">{{ access_code }}</code></p>
+  <p class="flash error">Предайте го лично. Няма да бъде показан отново.</p>
+  <div class="stack">
+    <button type="button" data-copy="access-code" hidden>Копирай кода</button>
+    <a class="center" href="{{ url_for('codes.index') }}">Готово →</a>
+  </div>
+</section>
+{% endblock %}

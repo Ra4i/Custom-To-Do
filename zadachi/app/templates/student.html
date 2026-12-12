@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ 'Моите проекти' if student.id == current_user.id else student.full_name }}</h1>
+{{ m.deadline_list(deadlines) }}
+<section class="card">
+  <h2>Проекти и състезания</h2>
+  <ul class="list">
+    {% for p in projects %}
+      {% set done, total = progress([p]) %}
+      <li>
+        <div>
+          <a href="{{ url_for('views.project', project_id=p.id) }}">{{ p.name }}</a>
+          <small>{{ done }} от {{ total }} задачи са готови</small>
+        </div>
+        {{ m.badge(p.deadline, p.done) }}
+      </li>
+    {% else %}
+      <li class="empty">Още няма проекти.</li>
+    {% endfor %}
+  </ul>
+  <details>
+    <summary>+ Нов проект</summary>
+    {{ m.item_form(url_for('views.new_project', student_id=student.id), 'name', 'Създай проект') }}
+  </details>
+</section>
+{% endblock %}

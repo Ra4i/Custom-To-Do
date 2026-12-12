@@ -1,0 +1,91 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro badge(deadline, done=false) %}
+  {% if deadline %}
+    {% set style, text = deadline_info(deadline, done) %}
+    <span class="badge {{ style }}">{{ deadline|bgdate }} · {{ text }}</span>
+  {% elif done %}
+    <span class="badge done">готово</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro deadline_list(items, show_student=false) %}
+  <section class="card">
+    <h2>Предстоящи срокове</h2>
+    <ul class="list">
+      {% for deadline, title, project, url in items %}
+        <li>
+          <div>
+            <a href="{{ url }}">{{ title }}</a>
+            <small>{% if show_student %}{{ project.student.full_name }} · {% endif %}{{ project.name }}</small>
+          </div>
+          {{ badge(deadline) }}
+        </li>
+      {% else %}
+        <li class="empty">Няма предстоящи срокове.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endmacro %}
+
+{% macro item_form(action, title_field, button, item=none) %}
+  <form method="post" action="{{ action }}" class="stack">
+    {{ csrf() }}
+    <label>Заглавие
+      <input name="{{ title_field }}" maxlength="120" required value="{{ item[title_field] if item else '' }}">
+    </label>
+    <label>Описание
+      <textarea name="description" maxlength="5000" rows="3">{{ item.description if item else '' }}</textarea>
+    </label>
+    <label>Краен срок
+      <input type="date" name="deadline" value="{{ item.deadline.isoformat() if item and item.deadline else '' }}">
+    </label>
+    <button>{{ button }}</button>
+  </form>
+{% endmacro %}
+
+{% macro files_and_comments(files, comments, field, value) %}
+  <section class="card">
+    <h2>Файлове</h2>
+    <ul class="list">
+      {% for f in files %}
+        <li>
+          <div>
+            <a href="{{ url_for('views.download', file_id=f.id) }}">{{ f.original_name }}</a>
+            <small>{{ f.uploader.full_name }} · {{ (f.size / 1024)|round(0, 'ceil')|int }} KB</small>
+          </div>
+          {% if f.uploader_id == current_user.id %}
+            <form method="post" action="{{ url_for('views.delete_file', file_id=f.id) }}" data-confirm="Да изтрия ли файла?">
+              {{ csrf() }}<button class="link danger">Изтрий</button>
+            </form>
+          {% endif %}
+        </li>
+      {% else %}
+        <li class="empty">Няма качени файлове.</li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{{ url_for('views.upload') }}" enctype="multipart/form-data" class="stack">
+      {{ csrf() }}<input type="hidden" name="{{ field }}" value="{{ value }}">
+      <label>PDF, DOCX или PPTX, до 20 MB
+        <input type="file" name="file" accept=".pdf,.docx,.pptx" required>
+      </label>
+      <button>Качи файл</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Коментари</h2>
+    {% for c in comments %}
+      <div class="comment {{ 'teacher' if c.author.role == 'teacher' }}">
+        <small>{{ c.author.full_name }} · {{ c.author.role_name }} · {{ c.created_at|bgdate }}</small>
+        <p>{{ c.text }}</p>
+      </div>
+    {% else %}
+      <p class="empty">Още няма коментари.</p>
+    {% endfor %}
+    <form method="post" action="{{ url_for('views.new_comment') }}" class="stack">
+      {{ csrf() }}<input type="hidden" name="{{ field }}" value="{{ value }}">
+      <label>Нов коментар<textarea name="text" maxlength="2000" rows="3" required></textarea></label>
+      <button>Изпрати</button>
+    </form>
+  </section>
+{% endmacro %}

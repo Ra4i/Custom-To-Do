@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block content %}
+<section class="card narrow">
+  <small class="eyebrow">РЕГИСТРАЦИЯ</small>
+  <h1>Нов акаунт</h1>
+  <p class="empty">Въведете кода, който сте получили.</p>
+  <form method="post" class="stack">
+    {{ m.csrf() }}
+    <label>Код за регистрация
+      <input class="code-input" name="code" placeholder="XXXX-XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    </label>
+    <button class="pill">Регистрация →</button>
+  </form>
+  <p class="center">Вече имате акаунт? <a href="{{ url_for('auth.login') }}">Вход</a></p>
+</section>
+{% endblock %}

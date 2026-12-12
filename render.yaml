@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: moite-zadachi
+    runtime: docker
+    plan: free
+    region: frankfurt
+    envVars:
+      - key: DATABASE_URL
+        sync: false        # Render пита за стойността; не се пази в кода
+      - key: SECRET_KEY
+        generateValue: true

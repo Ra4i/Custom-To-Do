@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+{% set linked_task = attachment.task %}
+{{ m.crumbs(attachment.original_name, student=attachment.project.only_student, project=attachment.project, task=linked_task) }}
+<div class="actions">
+  <a class="back" href="{{ url_for('views.task', task_id=attachment.task_id) if attachment.task_id else url_for('views.project', project_id=attachment.project_id) }}">← Назад</a>
+  <a class="back" href="{{ url_for('views.download', file_id=attachment.id) }}">⬇ Свали</a>
+</div>
+<h1>{{ attachment.original_name }}</h1>
+{% if pages %}
+  {% for number in range(1, pages + 1) %}
+    <img class="page" loading="lazy" alt="Страница {{ number }} от {{ pages }}"
+         src="{{ url_for('views.file_page', file_id=attachment.id, number=number) }}">
+  {% endfor %}
+{% else %}
+<p class="empty">Оригиналното оформление не може да се покаже{% if sections %}, затова виждате само текста{% endif %}.</p>
+{% for title, lines in sections %}
+  <section class="card">
+    {% if title %}<h2>{{ title }}</h2>{% endif %}
+    {% for line in lines %}<p class="text">{{ line }}</p>{% else %}<p class="empty">Няма текст.</p>{% endfor %}
+  </section>
+{% else %}
+  <section class="card"><p class="empty">Файлът не може да бъде прочетен. Свалете го.</p></section>
+{% endfor %}
+{% endif %}
+{% endblock %}

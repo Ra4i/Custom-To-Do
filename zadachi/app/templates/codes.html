@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block content %}
+<h1>Кодове за регистрация</h1>
+<section class="card">
+  <form method="post" action="{{ url_for('codes.create') }}" class="stack">
+    {{ m.csrf() }}
+    {% if current_user.role == 'admin' %}
+      <label>Роля
+        <select name="role">
+          <option value="teacher">Учител</option>
+          <option value="student">Ученик</option>
+        </select>
+      </label>
+      <label>Учител (само за код за ученик)
+        <select name="teacher_id">
+          <option value="">—</option>
+          {% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button>Нов код</button>
+    {% else %}
+      <button>Нов код за ученик</button>
+    {% endif %}
+  </form>
+</section>
+<section class="card">
+  <p><small>Всеки код работи само веднъж. Изпратете го само на човека, за когото е.</small></p>
+  <ul class="list">
+    {% for c in codes %}
+      <li>
+        <div>
+          <code>{{ c.code }}</code>
+          <small>{{ role_names[c.role] }}{% if c.teacher %} · учител {{ c.teacher.full_name }}{% endif %}</small>
+        </div>
+        {% if c.used_at %}
+          <span class="badge done">използван от {{ c.used_by.full_name }}</span>
+        {% else %}
+          <form method="post" action="{{ url_for('codes.delete', code_id=c.id) }}" data-confirm="Да отменя ли кода?">
+            {{ m.csrf() }}<button class="link danger">Отмени</button>
+          </form>
+        {% endif %}
+      </li>
+    {% else %}
+      <li class="empty">Още няма кодове.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block content %}
+<p><a href="{{ url_for('views.home') if current_user.id == project.student_id else url_for('views.student', student_id=project.student_id) }}">← Назад</a></p>
+<h1>{{ project.name }}</h1>
+<p>{{ m.badge(project.deadline, project.done) }} <small>Добавен от {{ project.created_by.full_name }}</small></p>
+{% if project.description %}<p class="text">{{ project.description }}</p>{% endif %}
+<div class="actions">
+  <form method="post" action="{{ url_for('views.toggle_project', project_id=project.id) }}">
+    {{ m.csrf() }}<button>{{ 'Върни като активен' if project.done else 'Приключи проекта' }}</button>
+  </form>
+  {% if can_manage(project) %}
+    <form method="post" action="{{ url_for('views.delete_project', project_id=project.id) }}" data-confirm="Да изтрия ли проекта с всичко в него?">
+      {{ m.csrf() }}<button class="danger">Изтрий</button>
+    </form>
+  {% endif %}
+</div>
+{% if can_manage(project) %}
+  <details><summary>Редактирай проекта</summary>
+    {{ m.item_form(url_for('views.edit_project', project_id=project.id), 'name', 'Запази', project) }}
+  </details>
+{% endif %}
+<section class="card">
+  <h2>Задачи</h2>
+  <ul class="list">
+    {% for t in tasks %}
+      <li>
+        <form method="post" action="{{ url_for('views.toggle_task', task_id=t.id) }}">
+          {{ m.csrf() }}<input type="hidden" name="back" value="project">
+          <button class="check" aria-label="{{ 'Отбележи като неготова' if t.done else 'Отбележи като готова' }}">{{ '✓' if t.done else '' }}</button>
+        </form>
+        <div class="grow"><a href="{{ url_for('views.task', task_id=t.id) }}">{{ t.title }}</a></div>
+        {{ m.badge(t.deadline, t.done) }}
+      </li>
+    {% else %}
+      <li class="empty">Още няма задачи.</li>
+    {% endfor %}
+  </ul>
+  <details><summary>+ Нова задача</summary>
+    {{ m.item_form(url_for('views.new_task', project_id=project.id), 'title', 'Добави задача') }}
+  </details>
+</section>
+{{ m.files_and_comments(project.attachments|rejectattr('task_id')|list, project.comments|rejectattr('task_id')|list, 'project_id', project.id) }}
+{% endblock %}
